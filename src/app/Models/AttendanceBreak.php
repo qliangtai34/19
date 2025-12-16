@@ -16,10 +16,11 @@ class AttendanceBreak extends Model
         'break_end',
     ];
 
-    protected $dates = [
-        'break_start',
-        'break_end',
-    ];
+    // ❌ 削除する（超重要）
+    // protected $dates = [
+    //     'break_start',
+    //     'break_end',
+    // ];
 
     public function attendance()
     {
@@ -27,7 +28,7 @@ class AttendanceBreak extends Model
     }
 
     public function correction()
-{
-    return $this->belongsTo(AttendanceCorrection::class, 'correction_id');
-}
+    {
+        return $this->belongsTo(AttendanceCorrection::class, 'correction_id');
+    }
 }

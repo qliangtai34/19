@@ -26,9 +26,11 @@
     <tbody>
         @foreach($attendances as $attendance)
         <tr>
-            <td>{{ $attendance->date->format('Y-m-d') }}</td>
-            <td>{{ $attendance->clock_in ? $attendance->clock_in->format('H:i') : '—' }}</td>
-            <td>{{ $attendance->clock_out ? $attendance->clock_out->format('H:i') : '—' }}</td>
+            <td>{{ \Carbon\Carbon::parse($attendance->date)->format('Y-m-d') }}</td>
+
+            <td>{{ $attendance->clock_in ? \Carbon\Carbon::parse($attendance->clock_in)->format('H:i') : '—' }}</td>
+<td>{{ $attendance->clock_out ? \Carbon\Carbon::parse($attendance->clock_out)->format('H:i') : '—' }}</td>
+
 
             {{-- 休憩回数 --}}
             <td>{{ $attendance->breaks->count() }}</td>
@@ -36,8 +38,9 @@
             {{-- 休憩詳細 --}}
             <td>
                 @forelse($attendance->breaks as $break)
-                    開始: {{ $break->break_start ? $break->break_start->format('H:i') : '—' }} /
-                    終了: {{ $break->break_end ? $break->break_end->format('H:i') : '—' }}<br>
+                    開始: {{ $break->break_start ? \Carbon\Carbon::parse($break->break_start)->format('H:i') : '—' }}
+終了: {{ $break->break_end ? \Carbon\Carbon::parse($break->break_end)->format('H:i') : '—' }}
+<br>
                 @empty
                     —
                 @endforelse

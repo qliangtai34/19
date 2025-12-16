@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AttendanceCorrection;
 use App\Models\Attendance;
 use Illuminate\Http\Request;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class CorrectionController extends Controller
 {
@@ -39,40 +41,79 @@ class CorrectionController extends Controller
     /**
      * 承認処理
      */
-    public function approve($id)
+
+private function normalizeTime($time)
 {
-    $correction = AttendanceCorrection::with('breaks')->findOrFail($id);
+    if (!$time) return null;
 
-    if ($correction->status !== 'pending') {
-        return back()->with('error', 'この申請はすでに処理済みです。');
+    // DATETIMEなら時刻部分だけ取り出す
+    if (str_contains($time, ' ')) {
+        $time = explode(' ', $time)[1];
     }
 
-    $attendance = Attendance::findOrFail($correction->attendance_id);
+    // マイクロ秒削除
+    $time = preg_replace('/\.\d+$/', '', trim($time));
 
-    // 1. 勤怠情報更新
-    $attendance->update([
-        'clock_in'  => $correction->new_clock_in,
-        'clock_out' => $correction->new_clock_out,
-        'note'      => $correction->new_note,
-    ]);
-
-    // 2. 休憩データ更新
-    // 元の休憩を削除して、申請された休憩を追加
-    $attendance->breaks()->delete();
-
-    foreach ($correction->breaks as $break) {
-        $attendance->breaks()->create([
-            'break_start' => $break->break_start,
-            'break_end'   => $break->break_end,
-        ]);
-    }
-
-    // 3. 修正申請ステータス更新
-    $correction->update(['status' => 'approved']);
-
-    return redirect()->route('admin.corrections.index')
-        ->with('message', '修正申請を承認し、勤怠データを更新しました。');
+    // HH:MM or HH:MM:SS → HH:MM
+    return substr($time, 0, 5);
 }
+
+
+
+
+public function approve($id)
+{
+    DB::transaction(function () use ($id) {
+
+        $correction = AttendanceCorrection::with('breaks')
+            ->lockForUpdate()
+            ->findOrFail($id);
+
+        if ($correction->status !== 'pending') {
+            abort(400, 'この申請はすでに処理済みです。');
+        }
+
+        $attendance = Attendance::findOrFail($correction->attendance_id);
+
+        // 勤務日（Y-m-d）
+        $workDate = substr($attendance->date, 0, 10);
+
+        // 1️⃣ 勤怠更新（そのまま）
+        $attendance->update([
+            'clock_in'  => $correction->new_clock_in,
+            'clock_out' => $correction->new_clock_out,
+            'note'      => $correction->new_note,
+        ]);
+
+        // 2️⃣ 休憩更新
+        $attendance->breaks()->delete();
+
+        foreach ($correction->breaks as $break) {
+
+            // 👉 時刻部分だけ文字列で抜く
+            $start = substr($break->break_start, 11, 8);
+            $end   = substr($break->break_end, 11, 8);
+
+            $attendance->breaks()->create([
+                'break_start' => $workDate.' '.$start,
+                'break_end'   => $workDate.' '.$end,
+            ]);
+        }
+
+        $correction->update([
+            'status' => 'approved',
+        ]);
+    });
+
+    return redirect()
+        ->route('admin.corrections.index')
+        ->with('message', '修正申請を承認しました。');
+}
+
+
+
+
+
 
 
     /**

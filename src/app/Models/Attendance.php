@@ -14,6 +14,7 @@ class Attendance extends Model
         'date',
         'clock_in',
         'clock_out',
+        'note',
         'status',
     ];
 
@@ -21,6 +22,12 @@ class Attendance extends Model
         'clock_in',
         'clock_out',
         'date',
+    ];
+
+    protected $casts = [
+        'date'      => 'date',
+        'clock_in'  => 'datetime',
+        'clock_out' => 'datetime',
     ];
 
     public function breaks()
